@@ -31,5 +31,5 @@
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
-  "version": "9.1.1"
+  "version": "10.0.0"
 }
