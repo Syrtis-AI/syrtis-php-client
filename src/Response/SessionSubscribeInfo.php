@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace SyrtisClient\Response;
 
 /**
- * Response of GET session/subscribe-info/{secureId}: a scoped, short-lived
+ * Response of GET session/subscribe-info/{id}: a scoped, short-lived
  * Mercure subscriber JWT and its hub location.
  */
 final class SessionSubscribeInfo

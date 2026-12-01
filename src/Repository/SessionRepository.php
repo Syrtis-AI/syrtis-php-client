@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SyrtisClient\Repository;
 
+use SyrtisClient\Common\SyrtisClient;
 use SyrtisClient\Entity\Message;
 use SyrtisClient\Entity\Session;
 use SyrtisClient\Response\SessionHistory;
@@ -21,14 +22,14 @@ class SessionRepository extends AbstractApiRepository
 
     /**
      * Creates a new session on the given scenario and returns it hydrated
-     * (its secureId is then used for sendMessage/fetchHistory).
+     * (its id is then used for sendMessage/fetchHistory).
      * Input validation is the API's job — payload is sent as-is.
      */
     public function createSession(
-        string $scenarioSecureId,
+        string $scenarioId,
         ?string $title = null,
     ): Session {
-        $payload = ['scenarioSecureId' => $scenarioSecureId];
+        $payload = ['scenarioId' => $scenarioId];
         if ($title !== null) {
             $payload['title'] = $title;
         }
@@ -59,12 +60,12 @@ class SessionRepository extends AbstractApiRepository
      * @return Message[]
      */
     public function sendMessage(
-        string $sessionSecureId,
+        string $sessionId,
         ?string $content = null,
         array $messages = [],
         array $files = [],
         array $fileStamps = [],
-        ?string $parentRequestSecureId = null,
+        ?string $parentRequestId = null,
         ?string $timeZone = null,
         bool $sync = false,
     ): array {
@@ -80,11 +81,12 @@ class SessionRepository extends AbstractApiRepository
         }
 
         $response = $this->client->requestFormDataFromJson(
-            $this->buildPath('continue/' . rawurlencode($sessionSecureId) . ($sync ? '/sync' : '')),
+            $this->buildPath('continue/' . rawurlencode($sessionId) . ($sync ? '/sync' : '')),
             [
                 'messages' => $messagePayloads,
                 'fileStamps' => $fileStamps === [] ? new \stdClass() : $fileStamps,
-                'parentRequestSecureId' => $parentRequestSecureId,
+                // The 2025 api names the request answered by its old name.
+                ($this->isApi2025() ? 'parentRequestSecureId' : 'parentRequestId') => $parentRequestId,
                 'timeZone' => $timeZone ?? date_default_timezone_get(),
             ],
             $files
@@ -94,10 +96,10 @@ class SessionRepository extends AbstractApiRepository
     }
 
     public function fetchHistory(
-        string $sessionSecureId,
+        string $sessionId,
         int $page = 0,
         ?int $length = 50,
-        ?string $lastRequestSecureId = null,
+        ?string $lastRequestId = null,
         ?string $orderBy = null,
         ?string $orderDirection = null,
     ): SessionHistory {
@@ -107,8 +109,9 @@ class SessionRepository extends AbstractApiRepository
             $query['length'] = $length;
         }
 
-        if ($lastRequestSecureId !== null) {
-            $query['lastRequestSecureId'] = $lastRequestSecureId;
+        if ($lastRequestId !== null) {
+            // The 2025 api names it by its old name.
+            $query[$this->isApi2025() ? 'lastRequestSecureId' : 'lastRequestId'] = $lastRequestId;
         }
 
         if ($orderBy !== null) {
@@ -121,7 +124,7 @@ class SessionRepository extends AbstractApiRepository
 
         $response = $this->client->requestJson(
             HttpMethod::GET,
-            $this->buildPath('history/' . rawurlencode($sessionSecureId)),
+            $this->buildPath('history/' . rawurlencode($sessionId)),
             ['query' => $query]
         );
 
@@ -141,9 +144,9 @@ class SessionRepository extends AbstractApiRepository
      * Stops what the session has under way: its requests not done yet are
      * cancelled, no step more runs. How many were.
      */
-    public function stopSession(string $sessionSecureId): int
+    public function stopSession(string $sessionId): int
     {
-        $response = $this->post('stop/' . rawurlencode($sessionSecureId), []);
+        $response = $this->post('stop/' . rawurlencode($sessionId), []);
 
         return (int) ($this->extractPayload($response)['stopped'] ?? 0);
     }
@@ -154,11 +157,11 @@ class SessionRepository extends AbstractApiRepository
      * the versioned one ({apiVersion}/entity/session/event/{id}) —
      * the 2026 payload format frontends should listen to.
      */
-    public function fetchSubscribeInfo(string $sessionSecureId): SessionSubscribeInfo
+    public function fetchSubscribeInfo(string $sessionId): SessionSubscribeInfo
     {
         $response = $this->client->requestJson(
             HttpMethod::GET,
-            $this->buildPath('subscribe-info/' . rawurlencode($sessionSecureId))
+            $this->buildPath('subscribe-info/' . rawurlencode($sessionId))
         );
 
         $payload = $this->extractPayload($response);
@@ -232,5 +235,11 @@ class SessionRepository extends AbstractApiRepository
         $repository = $this->client->getRepository(Message::class);
 
         return $repository;
+    }
+
+    /** Whether the client speaks the 2025 api: the one naming ids `…SecureId`. */
+    private function isApi2025(): bool
+    {
+        return $this->client instanceof SyrtisClient && SyrtisClient::API_VERSION_2025_3 === $this->client->getApiVersion();
     }
 }
