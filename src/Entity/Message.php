@@ -31,6 +31,8 @@ class Message extends \SyrtisClient\Entity\AbstractApiEntity
     final public const string CONTENT_TYPE_SESSION_STATUS = 'core/session_status';
     final public const string CONTENT_TYPE_SUCCESS = 'web/success';
     final public const string CONTENT_TYPE_THOUGHT = 'conversation/thought';
+    // The tools a model may call, given with a turn: a list of {name, description, parameters}.
+    final public const string CONTENT_TYPE_TOOLS = 'ai/tools';
     final public const string CONTENT_TYPE_URL = 'web/link';
     final public const string CONTENT_TYPE_VIDEO = 'web/video';
     final public const string CONTENT_TYPE_WARNING = 'process/warning';
