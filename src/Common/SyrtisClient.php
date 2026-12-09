@@ -22,6 +22,8 @@ class SyrtisClient extends AbstractApiEntitiesClient
 
     private readonly string $apiVersion;
 
+    private ?PipelineClient $pipelines = null;
+
     public function __construct(
         string $host,
         ?string $apiVersion = null,
@@ -57,6 +59,15 @@ class SyrtisClient extends AbstractApiEntitiesClient
     public function getApiVersion(): string
     {
         return $this->apiVersion;
+    }
+
+    /**
+     * Contents sent to a pipeline, what it makes of them read back
+     * (PipelineClient): a run asked, followed, its steps read.
+     */
+    public function pipelines(): PipelineClient
+    {
+        return $this->pipelines ??= new PipelineClient($this);
     }
 
     protected function getRepositoryClasses(): array
